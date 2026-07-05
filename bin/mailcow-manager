@@ -1,0 +1,115 @@
+#!/usr/bin/env bash
+# mailcow-manager — unified management CLI for a mailcow-deploy managed
+# Mailcow instance. Installed to /usr/local/bin/mailcow-manager by
+# install.sh; this copy always lives at $DEPLOY_ROOT/bin/mailcow-manager.
+
+set -Eeuo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ROOT_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
+# shellcheck source=/dev/null
+source "${ROOT_DIR}/lib/constants.sh"
+source "${ROOT_DIR}/lib/colors.sh"
+source "${ROOT_DIR}/lib/logging.sh"
+source "${ROOT_DIR}/lib/utils.sh"
+source "${ROOT_DIR}/lib/config.sh"
+
+usage() {
+    print_banner
+    cat <<EOF
+Usage: mailcow-manager <command> [args...]
+
+Setup & lifecycle:
+  install              Run the full guided installation (idempotent)
+  configure             Re-run the interactive configuration wizard
+  update                 Back up, then update Mailcow to the latest version
+  rollback [snapshot]    Revert to the state before a previous update
+  uninstall             Stop and optionally remove Mailcow + this tooling
+
+Operations:
+  status                 At-a-glance overview of the running stack
+  health [--json]        Run all health checks (containers, TLS, mail queue...)
+  logs [service]         Tail container logs (or --deploy for the installer log)
+  backup                 Take an on-demand backup
+  restore [dir]          Restore from a backup (interactive picker if no dir given)
+
+DNS & TLS:
+  dns-check              Print expected DNS records and verify them live
+  dns-sync               Push DNS records to Cloudflare (if configured)
+  ssl-check              Check TLS certificate status and expiry
+
+Diagnostics:
+  check                  Run system requirement / preflight checks
+  version                Print mailcow-deploy version
+
+Run 'mailcow-manager <command> --help' for command-specific options where available.
+EOF
+}
+
+main() {
+    local cmd="${1:-}"
+    [[ $# -gt 0 ]] && shift || true
+
+    case "${cmd}" in
+        install)
+            exec "${ROOT_DIR}/install.sh" "$@"
+            ;;
+        configure)
+            require_root
+            prompt_config
+            log_info "Configuration saved. Apply it with: mailcow-manager install"
+            ;;
+        update)
+            exec "${ROOT_DIR}/scripts/update.sh" "$@"
+            ;;
+        rollback)
+            exec "${ROOT_DIR}/scripts/rollback.sh" "$@"
+            ;;
+        uninstall)
+            exec "${ROOT_DIR}/scripts/uninstall-mailcow.sh" "$@"
+            ;;
+        status)
+            exec "${ROOT_DIR}/scripts/status.sh" "$@"
+            ;;
+        health)
+            exec "${ROOT_DIR}/scripts/health-check.sh" "$@"
+            ;;
+        logs)
+            exec "${ROOT_DIR}/scripts/logs.sh" "$@"
+            ;;
+        backup)
+            exec "${ROOT_DIR}/scripts/backup.sh" "$@"
+            ;;
+        restore)
+            exec "${ROOT_DIR}/scripts/restore.sh" "$@"
+            ;;
+        dns-check)
+            exec "${ROOT_DIR}/scripts/60-dns-generator.sh" verify
+            ;;
+        dns-generate)
+            exec "${ROOT_DIR}/scripts/60-dns-generator.sh" generate
+            ;;
+        dns-sync)
+            exec "${ROOT_DIR}/scripts/61-cloudflare-dns.sh" "$@"
+            ;;
+        ssl-check)
+            exec "${ROOT_DIR}/scripts/30-ssl-setup.sh" check
+            ;;
+        check|preflight)
+            exec "${ROOT_DIR}/scripts/00-preflight.sh" "$@"
+            ;;
+        version|-v|--version)
+            echo "mailcow-deploy ${MAILCOW_DEPLOY_VERSION}"
+            ;;
+        help|-h|--help|"")
+            usage
+            ;;
+        *)
+            log_error "Unknown command: ${cmd}"
+            usage
+            exit 1
+            ;;
+    esac
+}
+
+main "$@"
