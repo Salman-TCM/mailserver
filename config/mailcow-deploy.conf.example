@@ -1,0 +1,61 @@
+# mailcow-deploy configuration example
+#
+# Copy this file to /etc/mailcow-deploy/mailcow-deploy.conf and edit it to
+# run a fully unattended install:
+#
+#   sudo mkdir -p /etc/mailcow-deploy
+#   sudo cp config/mailcow-deploy.conf.example /etc/mailcow-deploy/mailcow-deploy.conf
+#   sudo nano /etc/mailcow-deploy/mailcow-deploy.conf
+#   sudo ./install.sh --unattended
+#
+# Otherwise, just run `sudo ./install.sh` and answer the interactive
+# prompts — this file will be generated for you.
+
+# --- Core identity ----------------------------------------------------------
+MAIL_HOSTNAME=mail.example.com
+MAIL_DOMAIN=example.com
+# Comma-separated list of extra domains to host mailboxes for.
+ADDITIONAL_DOMAINS=
+TIMEZONE=UTC
+ADMIN_EMAIL=admin@example.com
+
+# --- SSH / firewall ----------------------------------------------------------
+# Leave blank to auto-detect the current sshd port.
+SSH_PORT=22
+ENABLE_UFW=yes
+ENABLE_FAIL2BAN=yes
+
+# --- Web ports (rarely need changing) ----------------------------------------
+HTTP_PORT=80
+HTTPS_PORT=443
+
+# --- DNS ----------------------------------------------------------------------
+# manual: mailcow-deploy prints the records for you to add by hand.
+# cloudflare: mailcow-deploy pushes/updates them via the Cloudflare API.
+DNS_PROVIDER=manual
+
+# Required when DNS_PROVIDER=cloudflare. Create a scoped API token with
+# Zone:DNS:Edit permission for the zone below — see docs/DNS.md.
+CF_API_TOKEN=
+CF_ZONE_NAME=example.com
+
+# Optional: a Mailcow API key (Configuration -> Access -> API in the admin
+# UI) lets mailcow-deploy auto-create domains/DKIM keys for DNS generation.
+# Leave blank to manage domains/DKIM manually in the UI instead.
+MAILCOW_API_KEY=
+
+# SPF "fail" policy: ~all (soft fail, recommended while testing) or
+# -all (hard fail, recommended once mail flow is confirmed working).
+SPF_POLICY=~all
+# DMARC policy: none, quarantine, or reject.
+DMARC_POLICY=quarantine
+
+# --- Paths ----------------------------------------------------------------------
+MAILCOW_DIR=/opt/mailcow-dockerized
+BACKUP_DIR=/var/backups/mailcow
+BACKUP_RETENTION_DAYS=7
+
+# Optional shell command run after every backup, e.g. an off-site copy.
+# $BACKUP_PATH is exported with the path to the backup just taken.
+# Example: REMOTE_BACKUP_CMD=rclone sync "$BACKUP_PATH" remote:mailcow-backups
+REMOTE_BACKUP_CMD=
