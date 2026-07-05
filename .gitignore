@@ -1,0 +1,13 @@
+# Real (secret-bearing) configuration — keep only the .example in git
+config/mailcow-deploy.conf
+*.local
+
+# Logs and runtime state
+*.log
+/logs/
+
+# Editor / OS cruft
+.DS_Store
+*.swp
+.vscode/
+.idea/
