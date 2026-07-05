@@ -88,7 +88,11 @@ check_cert_expiry() {
 
 check_web_ui() {
     local code
-    code="$(curl -sk -o /dev/null -w '%{http_code}' --max-time 10 "https://${MAIL_HOSTNAME}" 2>/dev/null)"
+    # Test via localhost to avoid hairpin NAT issues on cloud instances.
+    # Pass the hostname in SNI/Host so the TLS cert and vhost routing work correctly.
+    code="$(curl -sk -o /dev/null -w '%{http_code}' --max-time 10 \
+        --resolve "${MAIL_HOSTNAME}:443:127.0.0.1" \
+        "https://${MAIL_HOSTNAME}" 2>/dev/null)"
     code="${code:-000}"
     if [[ "${code}" =~ ^(200|301|302)$ ]]; then
         record "web-ui" ok "https://${MAIL_HOSTNAME} responded ${code}"
@@ -117,7 +121,8 @@ check_mysql() {
 
 check_mail_queue() {
     local qsize
-    qsize="$(cd "${MAILCOW_DIR}" && docker compose exec -T postfix-mailcow mailq 2>/dev/null | grep -c '^[A-F0-9]' || echo 0)"
+    qsize="$(cd "${MAILCOW_DIR}" && docker compose exec -T postfix-mailcow mailq 2>/dev/null | grep -c '^[A-F0-9]' || true)"
+    qsize="${qsize:-0}"
     if (( qsize > 500 )); then
         record "mail-queue" warn "${qsize} messages queued (unusually high)"
     else
